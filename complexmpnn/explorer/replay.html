@@ -2,7 +2,7 @@
   <div class="cx-record"><strong></strong></div>
   <div class="cx-tabs" role="group" aria-label="Sampling on 1JID">
     <button data-tab="flow" aria-pressed="true">Decoding steps</button>
-    <button data-tab="samples" aria-pressed="false">Six sampled sequences</button>
+    <button data-tab="samples" aria-pressed="false">Sequence samples</button>
     <button data-tab="context" aria-pressed="false">RNA and Mg²⁺</button>
     <button data-tab="profile" aria-pressed="false">Residue probabilities</button>
   </div>
@@ -67,7 +67,7 @@
     <output class="cx-profile-value" aria-live="polite"></output>
     <p>The model scored each residue with all design positions masked. Higher entropy means the probability is spread across more amino acids.</p>
   </section>
-  <footer>The six sequences and residue probabilities come from the same run. Decoding steps and the RNA and magnesium comparison each come from a separate run.</footer>
+  <footer>The sampled sequences and residue probabilities come from the same run. Decoding steps and the RNA and magnesium comparison each come from a separate run.</footer>
 </div>
 <script>
 (() => {
@@ -189,7 +189,7 @@
     field('mean', pct(samples.reduce((a,b) => a+b, 0) / samples.length / n));
     field('range', pct(Math.min(...samples) / n) + '–' + pct(Math.max(...samples) / n));
     field('consensus', pct(data.consensusMatches / n));
-    field('agreement', 'All six samples agreed at ' + data.unanimousPositions + ' of ' + n +
+    field('agreement', 'All ' + samples.length + ' samples agreed at ' + data.unanimousPositions + ' of ' + n +
           ' positions. At ' + data.unanimousNativeMatches + ' of those positions, the shared residue matched the native sequence.');
     field('ties', 'Consensus uses the most frequent amino acid at each position. At ' +
           data.tiedPositions + ' positions there was a tie, resolved by taking whichever tied amino acid appeared first in sample order.');
