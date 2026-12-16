@@ -1,5 +1,5 @@
 <div class="cx cx-replay" id="__UID__">
-  <div class="cx-record"><strong></strong></div>
+  <div class="cx-record"></div>
   <div class="cx-tabs" role="group" aria-label="Sampling on 1JID">
     <button data-tab="flow" aria-pressed="true">Decoding steps</button>
     <button data-tab="samples" aria-pressed="false">Sequence samples</button>
@@ -8,9 +8,9 @@
   </div>
   <section data-panel="flow">
     <div class="cx-stats">
-      <div>Step<b data-field="step"></b></div>
-      <div>Unmasked positions<b data-field="visible"></b></div>
-      <div>Recovery<b data-field="recovery"></b></div>
+      <span>Step <output data-field="step"></output></span>
+      <span>Unmasked <output data-field="visible"></output></span>
+      <span>Recovery <output data-field="recovery"></output></span>
     </div>
     <div class="cx-key">
       <span>Unmasked positions</span><span>Native matches</span>
@@ -19,8 +19,7 @@
       <div class="cx-scale"></div>
       <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img"
            aria-label="Unmasked positions and native matches at each decoding step">
-        <path d="M0 0H600 M0 75H600 M0 150H600" stroke="#dce3eb" fill="none"/>
-        <path class="cx-area" fill="#386cca" fill-opacity=".08"/>
+        <path d="M0 0V150H600" stroke="#888" fill="none" vector-effect="non-scaling-stroke"/>
         <path class="cx-visible" fill="none" stroke="#386cca" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
         <path class="cx-matches" fill="none" stroke="#078778" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
       </svg>
@@ -38,9 +37,9 @@
   </section>
   <section data-panel="samples" hidden>
     <div class="cx-stats">
-      <div>Mean recovery<b data-field="mean"></b></div>
-      <div>Range<b data-field="range"></b></div>
-      <div>Consensus<b data-field="consensus"></b></div>
+      <span>Mean recovery <output data-field="mean"></output></span>
+      <span>Range <output data-field="range"></output></span>
+      <span>Consensus <output data-field="consensus"></output></span>
     </div>
     <div class="cx-measures"></div>
     <p data-field="agreement"></p>
@@ -106,7 +105,7 @@
     };
     plotProfile();
     const choose = (list, active) => list.forEach(b => b.setAttribute('aria-pressed', String(b === active)));
-    q('.cx-record strong').textContent = data.structure + '  ·  Chain ' + data.chain + '  ·  ' + n + ' positions';
+    q('.cx-record').textContent = data.structure + ' · chain ' + data.chain;
     const slider = q('input'), play = q('[data-play]'), speed = q('select');
     const plot = q('.cx-plot'), cursor = q('.cx-cursor');
     slider.max = last;
@@ -120,7 +119,6 @@
     }
     q('.cx-visible').setAttribute('d', line('visible'));
     q('.cx-matches').setAttribute('d', line('matches'));
-    q('.cx-area').setAttribute('d', line('visible') + ' L600 150H0Z');
 
     let timer;
     function pause() {
@@ -133,8 +131,8 @@
         const f = frames[i];
         slider.value = i;
         slider.setAttribute('aria-valuetext', i + ' of ' + last + ', ' + f.matches + ' matches among ' + f.visible + ' visible');
-        field('step', i + ' / ' + last);
-        field('visible', f.visible + ' / ' + n);
+        field('step', i + ' of ' + last);
+        field('visible', f.visible + '/' + n);
         field('recovery', f.visible ? pct(f.matches / f.visible) : '—');
         cursor.style.left = (100 * i / last) + '%';
         cursor.children[0].style.top = (100 - 100 * f.visible / n) + '%';

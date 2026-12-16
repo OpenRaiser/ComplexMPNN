@@ -86,9 +86,8 @@ def example_results(code):
         raise ValueError('Choose one of ' + ', '.join(archive))
     row = archive[code]
     body = (f'<div class="cx cx-live"><h3>{escape(code)} · chain {escape(row["chain"])}</h3>'
-            f'<strong>{row["matched"] / row["scored"]:.2%} recovery</strong>'
-            f'<p>{row["matched"]} of {row["scored"]} positions matched the native sequence. '
-            f'One CPU run, seed {row["seed"]}, {row["steps"]} decoding steps.</p></div>')
+            f'<p>{row["matched"]} of {row["scored"]} positions matched the native sequence '
+            f'({row["matched"] / row["scored"]:.2%} recovery).</p></div>')
     if code == '1JID':
         body += _recording('cx-' + uuid4().hex)
     return _preview(body)

@@ -98,9 +98,9 @@ def result_card(scores, folder):
     """Display per-chain recovery and the sampled FASTA."""
     from . import _preview
 
-    meta = json.loads((folder / 'metrics.json').read_text())
     fasta = base64.b64encode((folder / 'designed_sequences.fasta').read_bytes()).decode('ascii')
     if len(scores.rows) > 1:
+        meta = json.loads((folder / 'metrics.json').read_text())
         selections = json.loads((folder / 'selection.json').read_text())
         rows = []
         for row in scores.rows:
@@ -121,8 +121,8 @@ def result_card(scores, folder):
     matches = round(row.scored * row.recovery)
     return _preview(
         '<section class="cx cx-live">'
-        f'<h3>{escape(title)}</h3><strong>{row.recovery:.2%} recovery</strong>'
-        f'<p>{matches} of {row.scored} positions recovered · Seed {int(meta["seed"])}</p>'
+        f'<h3>{escape(title)}</h3>'
+        f'<p>{matches} of {row.scored} positions matched the native sequence ({row.recovery:.2%} recovery).</p>'
         f'<a download="{escape(row.name)}_chain_{escape(row.chain)}.fasta" '
         f'href="data:text/plain;base64,{fasta}">Download sampled sequence (FASTA)</a>'
         '</section>'
