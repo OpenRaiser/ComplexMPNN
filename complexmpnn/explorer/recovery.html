@@ -1,0 +1,95 @@
+<div class="cx cx-recovery" id="__UID__">
+  <div class="cx-examples" hidden>
+    <div class="cx-tabs" role="group" aria-label="Illustrative counts">
+      <button>Two chains</button><button>One chain</button><button>Three samples</button>
+    </div>
+    <p>Illustrative counts, independent of the structures above.</p>
+    <div class="cx-sliders"></div>
+    <div class="cx-table">
+      <table>
+        <thead><tr><th>Chain</th><th>Sample</th><th>Matches</th><th>Scored</th><th>Recovery</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="cx-bars" aria-live="polite">
+    <div>Per chain <span><i></i></span><b></b></div>
+    <div>Per position <span><i></i></span><b></b></div>
+  </div>
+  <p class="cx-note"></p>
+</div>
+<script>
+(() => {
+    const root = document.getElementById('__UID__');
+    const data = __DATA__;
+    const note = root.querySelector('.cx-note');
+    const pct = x => (x * 100).toFixed(2) + '%';
+    function plot(mean, weighted) {
+        root.querySelectorAll('.cx-bars div').forEach((row, i) => {
+            const percent = pct([mean, weighted][i]);
+            row.querySelector('b').textContent = percent;
+            row.querySelector('i').style.width = percent;
+        });
+    }
+    if (!data.demo) {
+        plot(data.mean, data.weighted);
+        note.textContent = 'Checked against metrics.json using ' + data.rows.toLocaleString()
+            + ' scored chain–sample records and ' + data.total.toLocaleString()
+            + ' scored positions across samples.';
+        return;
+    }
+
+    const buttons = root.querySelectorAll('.cx-tabs button');
+    const sliders = root.querySelector('.cx-sliders');
+    const body = root.querySelector('tbody');
+    const examples = [
+        {rows: data.counts, hint: 'Chain B carries 50% of the weight in the first average and 75% in the second.'},
+        {rows: [['A', 1, 8, 10]], hint: 'With one chain, both averages give the same recovery.'},
+        {rows: [['A', 1, 8, 10], ['B', 1, 9, 30], ['A', 2, 6, 10],
+                ['B', 2, 12, 30], ['A', 3, 7, 10], ['B', 3, 15, 30]],
+         hint: 'Three samples of the same two chains give six records. The longer chain contributes more positions in every sample.'}
+    ];
+    function render(rows) {
+        body.replaceChildren();
+        let sum = 0, hits = 0, positions = 0;
+        for (const [chain, sample, matched, scored] of rows) {
+            const row = body.insertRow();
+            for (const value of [chain, sample, matched, scored, pct(matched / scored)]) {
+                row.insertCell().textContent = value;
+            }
+            sum += matched / scored;
+            hits += matched;
+            positions += scored;
+        }
+        plot(sum / rows.length, hits / positions);
+    }
+    function choose(i) {
+        buttons.forEach((button, j) => button.setAttribute('aria-pressed', String(j === i)));
+        const rows = examples[i].rows;
+        note.textContent = examples[i].hint;
+        sliders.replaceChildren();
+        sliders.hidden = i === 2;
+        if (!sliders.hidden) for (const row of rows) {
+            const label = document.createElement('label');
+            const output = document.createElement('output');
+            const input = document.createElement('input');
+            input.type = 'range';
+            input.min = 0;
+            input.max = row[3];
+            input.value = row[2];
+            label.append('Chain ' + row[0], output, input);
+            sliders.append(label);
+            input.oninput = () => {
+                row[2] = Number(input.value);
+                output.textContent = row[2] + ' / ' + row[3] + ' matches';
+                render(rows);
+            };
+            input.oninput();
+        }
+        render(rows);
+    }
+    root.querySelector('.cx-examples').hidden = false;
+    buttons.forEach((button, index) => button.onclick = () => choose(index));
+    choose(0);
+})();
+</script>

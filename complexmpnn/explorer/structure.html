@@ -1,0 +1,303 @@
+<div class="cx cx-gallery" id="__UID__">
+  <div class="cx-tabs" role="group" aria-label="Example structures"></div>
+  <div class="cx-figure">
+  <div class="cx-subtitle">
+    <div><strong></strong> <a target="_blank" rel="noopener noreferrer"></a></div>
+    <div class="cx-modes" role="group" aria-label="Representation">
+      <button data-view="trace" aria-pressed="true">Cartoon</button>
+      <button data-view="atoms" aria-pressed="false">Spheres</button>
+    </div>
+  </div>
+  <div class="cx-structure">
+  <div class="cx-stage">
+    <canvas tabindex="0" role="img" aria-label="Molecular structure. Use the arrow keys to rotate, plus or minus to zoom, and 0 to reset."></canvas>
+    <span class="cx-mark" hidden></span>
+    <span class="cx-tip" hidden></span>
+    <div class="cx-controls">
+      <button data-act="play" aria-label="Spin" title="Spin" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M4 9c2-4 14-4 17 1 3 6-11 10-17 5 M3 9l4 1 M3 9l1-4 M12 2v20"/></svg>
+      </button>
+      <button data-act="reset" aria-label="Reset view" title="Reset view">
+        <svg viewBox="0 0 24 24"><path d="M4 10a8.2 8.2 0 1 1 1.7 7 M4 4v6h6"/></svg>
+      </button>
+      <button data-act="in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+      <button data-act="out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+      <button data-act="save" aria-label="Save PNG" title="Save PNG"><svg viewBox="0 0 24 24"><path d="M4 14v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5M12 3v12 M7 10l5 5 5-5"/></svg></button>
+    </div>
+  </div>
+  <div class="cx-components"></div>
+  </div>
+  <div class="cx-locator">
+    <select aria-label="Visible chain"></select>
+    <input type="range" aria-label="Position along the chain" min="0" step="1">
+    <output>Pick a position</output>
+    <button disabled>Clear</button>
+  </div>
+  </div>
+  <div class="cx-legend"><span></span>Drag to rotate · Click to locate · Toggle chains below the model</div>
+  <p class="cx-match-readout" role="status" hidden></p>
+</div>
+<script>
+(() => {
+    __CARTOON__
+    __RENDER__
+    const root = document.getElementById('__UID__');
+    const q = s => root.querySelector(s), all = s => root.querySelectorAll(s);
+    const el = q('canvas'), scene = renderer(el), tip = q('.cx-tip');
+    const examples = __DATA__;
+    const analysis = root.closest('.cx-analysis');
+    const letters = analysis ? [...analysis.querySelectorAll('.cx-alignment [data-pos]')] : [];
+    const readout = q('.cx-match-readout');
+    const chainMenu = q('.cx-locator select'), position = q('.cx-locator input');
+    const marker = q('.cx-mark'), clear = q('.cx-locator button');
+    let pinned = false, pressed;
+    function locate(layer, index, pin = true) {
+        pinned = pin;
+        chainMenu.value = layer;
+        const trace = traces[layer];
+        position.max = trace.length - 1;
+        position.value = index;
+        position.style.setProperty('--chain','rgb(' + palette[layer].join(',') + ')');
+        const label = 'Residue ' + trace[index][3] + (trace[index][4] || '');
+        if (letters.length) {
+            const l = layers[layer];
+            const active = pin && l.sampled ? index : -1;
+            letters.forEach((b,i) => b.toggleAttribute('data-selected', i === active));
+            readout.hidden = active < 0;
+            readout.textContent = active < 0 ? '' : 'PDB residue ' + trace[index][3] + (trace[index][4] || '') +
+                ' · Native ' + l.native[index] + ' · Sample ' + l.sampled[index];
+        }
+        position.setAttribute('aria-valuetext', label + ', position ' + (index + 1) + ' of ' + trace.length);
+        q('.cx-locator output').textContent = pin ? label : 'Pick a position';
+        clear.disabled = !pin;
+        tip.hidden = true;
+        updateMarker();
+    }
+    function updateMarker() {
+        const hit = pinned && hover.find(p => p[4] === +chainMenu.value && p[5] === +position.value);
+        marker.hidden = !hit;
+        if (hit) {
+            marker.style.left = hit[0] + 'px';
+            marker.style.top = hit[1] + 'px';
+        }
+    }
+    function visibleChains(reset = false) {
+        const selected = reset ? -1 : Number(chainMenu.value);
+        const visible = layers.map((l,i) => i).filter(i => on[i] && layers[i].unit !== 'ions');
+        chainMenu.replaceChildren();
+        for (const i of visible) chainMenu.add(new Option(names[i], i));
+        q('.cx-locator').hidden = !visible.length;
+        if (visible.includes(selected)) {
+            chainMenu.value = selected;
+        } else if (visible.length) {
+            locate(visible[0], 0, false);
+        } else {
+            pinned = false;
+            marker.hidden = true;
+            readout.hidden = true;
+            letters.forEach(b => b.removeAttribute('data-selected'));
+        }
+    }
+    chainMenu.onchange = () => locate(+chainMenu.value, 0);
+    position.oninput = position.onclick = () => locate(+chainMenu.value, +position.value);
+    clear.onclick = () => locate(+chainMenu.value, 0, false);
+    const colors = [[81,141,216], [228,107,85], [246,172,35], [31,169,160],
+                    [141,106,204], [40,165,197], [230,140,72], [109,173,105]];
+    let traces, atoms, names, on, layers, palette, meshes, filename, positionColors;
+    let view = 'trace', spin = false, yaw, pitch, roll, zoom, drag = null, last = 0, timer = 0, hover = [];
+    const cameras = {
+        '1JID': [3.667, 0.263, 1.679, 1.065],
+        '1UBQ': [4.233, -0.163, -0.291, 1.04],
+        '1ZIH': [3.1, 0.848, -0.177, 1.03],
+        '1BNA': [2.75, -0.05, -1.16, 1.01],
+    };
+    let camera;
+    function reset() { [yaw, pitch, roll, zoom] = camera; }
+    function draw() {
+        hover = scene.paint({layers,atoms,palette,on,yaw,pitch,roll,zoom,view,quick: Boolean(spin || drag),meshes,positionColors});
+        updateMarker();
+    }
+    function saveImage() {
+        if (spin) spinMode(false);
+        const link = document.createElement('a');
+        link.href = el.toDataURL('image/png');
+        link.download = filename + '.png';
+        root.append(link);
+        link.click();
+        link.remove();
+    }
+    function spinMode(active) {
+        const btn = q('[data-act=play]');
+        const wasPlaying = spin;
+        spin = active;
+        btn.setAttribute('aria-pressed', String(spin));
+        btn.title = spin ? 'Pause' : 'Spin';
+        btn.setAttribute('aria-label', btn.title);
+        if (wasPlaying && !spin) draw();
+        cancelAnimationFrame(timer);
+        if (spin) {
+            tip.hidden = true;
+            last = performance.now();
+            timer = requestAnimationFrame(tick);
+        }
+    }
+    function tick(now) {
+        if (!spin || !root.isConnected)
+            return;
+        yaw += Math.min(80, now - last) * .00038;
+        last = now;
+        draw();
+        timer = requestAnimationFrame(tick);
+    }
+    function action(act) {
+        if (act === 'save') return saveImage();
+        if (act === 'play')
+            return spinMode(!spin);
+        if (act === 'reset') {
+            spinMode(false);
+            reset();
+            visibleChains(true);
+        }
+        else
+            zoom = Math.min(3.5, Math.max(.5, zoom * (act === 'in' ? 1.15 : 1 / 1.15)));
+        draw();
+    }
+    all('[data-act]').forEach(b => b.onclick = () => action(b.dataset.act));
+    all('[data-view]').forEach(b => b.onclick = () => {
+        view = b.dataset.view;
+        all('[data-view]').forEach(k => k.setAttribute('aria-pressed', String(k === b)));
+        draw();
+    });
+    function selectExample(index) {
+        spinMode(false);
+        const entry = examples[index];
+        camera = cameras[entry.code] || [.19, .26, -.87, 1];
+        reset();
+        tip.hidden = true;
+        all('.cx-tabs button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+        q('.cx-subtitle strong').textContent = entry.title;
+        const link = q('.cx-subtitle a');
+        link.hidden = !entry.code;
+        if (entry.code) {
+            link.href = 'https://www.rcsb.org/structure/' + entry.code;
+            link.textContent = entry.code;
+        }
+        q('.cx-legend span').textContent = entry.format + ' · Model 1';
+        filename = entry.code || 'Structure';
+        ({layers, atoms} = entry);
+        on = layers.map(() => true);
+        names = layers.map(l => l.name);
+        traces = layers.map(l => l.trace);
+        const tints = rgb => [rgb, rgb.map(x=>x*.82+46), rgb.map(x=>x*.57+106)];
+        const match = tints([32,151,135]), change = tints([223,139,54]);
+        positionColors = layers.some(l=>l.sampled) ? layers.map(l=>l.sampled &&
+            Array.from(l.sampled,(s,i)=>s===l.native[i] ? match : change)) : null;
+        const used = new Set();
+        palette = layers.map(l => {
+            let k = {Protein: 0, RNA: 1, DNA: 3}[l.kind] ?? 2;
+            while (used.has(k)) k++;
+            used.add(k);
+            return l.sampled ? match[0] : colors[k % colors.length];
+        });
+        const detail = atoms.length < 12000;
+        meshes = layers.map(l => cartoon(l, detail));
+        const components = q('.cx-components');
+        components.replaceChildren();
+        layers.forEach((l, i) => {
+            const button = document.createElement('button');
+            button.className = 'cx-layer';
+            button.dataset.layer = i;
+            button.setAttribute('aria-pressed', 'true');
+            button.title = 'Toggle ' + l.name;
+            button.style.setProperty('--component', 'rgb(' + palette[i].join(',') + ')');
+            const name = document.createElement('span'), count = document.createElement('small');
+            name.textContent = l.name;
+            count.textContent = l.trace.length + ' ' + (l.trace.length === 1 ? l.unit.slice(0, -1) : l.unit);
+            name.append(count);
+            button.append(name);
+            button.onclick = () => {
+                on[i] = !on[i];
+                button.setAttribute('aria-pressed', String(on[i]));
+                visibleChains();
+                draw();
+            };
+            components.append(button);
+        });
+        visibleChains(true);
+        draw();
+    }
+    const tabs = q('.cx-tabs');
+    tabs.hidden = examples.length < 2;
+    examples.forEach((entry, index) => {
+        const button = document.createElement('button');
+        button.textContent = entry.label;
+        button.onclick = () => selectExample(index);
+        tabs.append(button);
+    });
+    selectExample(0);
+    letters.forEach((b,i) => b.onclick = () => {
+        const layer = layers.findIndex(l=>l.sampled);
+        root.closest('details').open = true;
+        if (!on[layer]) q('[data-layer="' + layer + '"]').click();
+        locate(layer, i);
+        draw();
+    });
+    function pick(e) {
+        const hit = scene.pick(e.offsetX, e.offsetY);
+        if (hit) return hover.find(p => p[4] === hit[0] && p[5] === hit[1]);
+        return hover.find(([x,y,z,f]) => Math.hypot(x - e.offsetX, y - e.offsetY) < 7);
+    }
+    el.onpointerdown = e => {
+        spinMode(false);
+        el.setPointerCapture(e.pointerId);
+        tip.hidden = true;
+        pressed = drag = [e.clientX, e.clientY];
+    };
+    el.onlostpointercapture = el.onpointercancel = () => { if (drag) { pressed = drag = null; draw(); } };
+    el.onpointerup = e => {
+        if (pressed && Math.hypot(e.clientX - pressed[0], e.clientY - pressed[1]) < 4) {
+            const hit = pick(e);
+            if (hit && layers[hit[4]].unit !== 'ions') locate(hit[4], hit[5]);
+        }
+        pressed = drag = null;
+        draw();
+    };
+    el.onpointerleave = () => { tip.hidden = true; };
+    el.onpointermove = e => {
+        if (drag) {
+            yaw += (e.clientX - drag[0]) * .01;
+            pitch -= (e.clientY - drag[1]) * .01;
+            drag = [e.clientX, e.clientY];
+            draw();
+            return;
+        }
+        if (spin)
+            return;
+        const hit = pick(e);
+        tip.hidden = !hit;
+        if (hit) {
+            const pt = traces[hit[4]][hit[5]];
+            tip.textContent = names[hit[4]] + ' · ' + pt[3] + (pt[4] || '');
+            tip.style.left = Math.max(4, Math.min(el.clientWidth - 155, e.offsetX + 10)) + 'px';
+            tip.style.top = Math.max(5, e.offsetY - 35) + 'px';
+        }
+    };
+    el.onkeydown = e => {
+        const k = e.key;
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', '+', '-', '=', '0'].includes(k))
+            return;
+        e.preventDefault();
+        spinMode(false);
+        if (k.startsWith('Arrow')) {
+            yaw += .1 * ((k === 'ArrowRight') - (k === 'ArrowLeft'));
+            pitch += .1 * ((k === 'ArrowUp') - (k === 'ArrowDown'));
+            draw();
+        }
+        else
+            action(k === '0' ? 'reset' : k === '-' ? 'out' : 'in');
+    };
+    const observer = new ResizeObserver(draw);
+    observer.observe(el);
+    draw();
+})();
+</script>

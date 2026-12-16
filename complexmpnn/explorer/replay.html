@@ -1,0 +1,212 @@
+<div class="cx cx-replay" id="__UID__">
+  <div class="cx-record"><strong></strong></div>
+  <div class="cx-tabs" role="group" aria-label="Sampling on 1JID">
+    <button data-tab="flow" aria-pressed="true">Decoding steps</button>
+    <button data-tab="samples" aria-pressed="false">Six sampled sequences</button>
+    <button data-tab="context" aria-pressed="false">RNA and Mg²⁺</button>
+    <button data-tab="profile" aria-pressed="false">Residue probabilities</button>
+  </div>
+  <section data-panel="flow">
+    <div class="cx-stats">
+      <div>Step<b data-field="step"></b></div>
+      <div>Unmasked positions<b data-field="visible"></b></div>
+      <div>Recovery<b data-field="recovery"></b></div>
+    </div>
+    <div class="cx-key">
+      <span>Unmasked positions</span><span>Native matches</span>
+    </div>
+    <div class="cx-plot">
+      <div class="cx-scale"></div>
+      <svg viewBox="0 0 600 150" preserveAspectRatio="none" role="img"
+           aria-label="Unmasked positions and native matches at each decoding step">
+        <path d="M0 0H600 M0 75H600 M0 150H600" stroke="#dce3eb" fill="none"/>
+        <path class="cx-area" fill="#386cca" fill-opacity=".08"/>
+        <path class="cx-visible" fill="none" stroke="#386cca" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+        <path class="cx-matches" fill="none" stroke="#078778" stroke-width="2.5" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="cx-cursor"><i></i><i></i></div>
+    </div>
+    <div class="cx-player">
+      <button data-play>Play</button>
+      <button data-prev aria-label="Previous step">−</button>
+      <input type="range" aria-label="Decoding step" min="0" step="1">
+      <button data-next aria-label="Next step">+</button>
+      <select aria-label="Playback speed"><option value="320">0.5×</option><option value="160" selected>1×</option><option value="80">2×</option></select>
+    </div>
+    <p class="cx-counts"></p>
+    <p>At each step, recovery is the fraction of unmasked positions that match the native sequence.</p>
+  </section>
+  <section data-panel="samples" hidden>
+    <div class="cx-stats">
+      <div>Mean recovery<b data-field="mean"></b></div>
+      <div>Range<b data-field="range"></b></div>
+      <div>Consensus<b data-field="consensus"></b></div>
+    </div>
+    <div class="cx-measures"></div>
+    <p data-field="agreement"></p>
+    <p data-field="ties"></p>
+  </section>
+  <section data-panel="context" hidden>
+    <div class="cx-regions" role="group" aria-label="Region"></div>
+    <div class="cx-region-title"></div>
+    <div class="cx-measures"></div>
+    <p class="cx-context-note"></p>
+  </section>
+  <section data-panel="profile" hidden>
+    <label>Show <select class="cx-profile-metric">
+      <option value="confidence">Highest amino acid probability</option>
+      <option value="native_prob">Native amino acid probability</option>
+      <option value="entropy">Entropy (bits)</option>
+    </select></label>
+    <svg class="cx-profile-chart" viewBox="0 0 640 140" preserveAspectRatio="none" role="img">
+      <path d="M0 12H640M0 66H640M0 120H640" fill="none" stroke="#dbe2e8"/>
+      <polyline fill="none" stroke="#267f80" stroke-width="2" vector-effect="non-scaling-stroke"/>
+      <circle r="4" fill="#172c4d"/>
+    </svg>
+    <label>PDB residue <input class="cx-profile-index" type="range" min="0" step="1"></label>
+    <output class="cx-profile-value" aria-live="polite"></output>
+    <p>The model scored each residue with all design positions masked. Higher entropy means the probability is spread across more amino acids.</p>
+  </section>
+  <footer>The six sequences and residue probabilities come from the same run. Decoding steps and the RNA and magnesium comparison each come from a separate run.</footer>
+</div>
+<script>
+(() => {
+    const root = document.getElementById('__UID__');
+    const q = s => root.querySelector(s), all = s => root.querySelectorAll(s);
+    const data = __DATA__;
+    const {trajectory: frames, positions: n, sampleMatches: samples, groups} = data;
+    const last = frames.length - 1;
+    const pct = x => (100 * x).toFixed(1) + '%';
+    const field = (key, value) => q('[data-field=' + key + ']').textContent = value;
+    const profile = data.maskedProfile;
+    const metric = q('.cx-profile-metric'), index = q('.cx-profile-index');
+    const chart = q('.cx-profile-chart'), readout = q('.cx-profile-value');
+    index.max = n - 1;
+    index.value = 0;
+    function plotProfile() {
+        const values = profile[metric.value], i = Number(index.value);
+        const bits = metric.value === 'entropy';
+        const maximum = bits ? Math.log2(20) : 1;
+        const x = j => 5 + 630 * j / (n - 1);
+        const y = v => 120 - 108 * v / maximum;
+        chart.querySelector('polyline').setAttribute('points', values.map((v,j)=>x(j)+','+y(v)).join(' '));
+        chart.querySelector('circle').setAttribute('cx', x(i));
+        chart.querySelector('circle').setAttribute('cy', y(values[i]));
+        const scale = bits ? '0–4.32 bits' : '0–100%';
+        chart.setAttribute('aria-label', metric.selectedOptions[0].text + ', scale ' + scale);
+        const value = bits ? values[i].toFixed(3) + ' bits' : (100*values[i]).toFixed(1) + '%';
+        readout.textContent = profile.resseqs[i] + ' · ' + value + ' (scale ' + scale + ')';
+        index.setAttribute('aria-valuetext', 'Residue ' + profile.resseqs[i] + ', ' + value);
+    }
+    index.oninput = metric.onchange = plotProfile;
+    chart.onclick = e => {
+        const box = chart.getBoundingClientRect();
+        index.value = Math.round((((e.clientX - box.left) * 640 / box.width) - 5) / 630 * (n - 1));
+        plotProfile();
+    };
+    plotProfile();
+    const choose = (list, active) => list.forEach(b => b.setAttribute('aria-pressed', String(b === active)));
+    q('.cx-record strong').textContent = data.structure + '  ·  Chain ' + data.chain + '  ·  ' + n + ' positions';
+    const slider = q('input'), play = q('[data-play]'), speed = q('select');
+    const plot = q('.cx-plot'), cursor = q('.cx-cursor');
+    slider.max = last;
+    for (const v of [n, n/2, 0]) {
+        const label = document.createElement('span');
+        label.textContent = v;
+        q('.cx-scale').append(label);
+    }
+    function line(key) {
+        return 'M' + frames.map((f, i) => (600 * i / last) + ',' + (150 - 150 * f[key] / n)).join(' L');
+    }
+    q('.cx-visible').setAttribute('d', line('visible'));
+    q('.cx-matches').setAttribute('d', line('matches'));
+    q('.cx-area').setAttribute('d', line('visible') + ' L600 150H0Z');
+
+    let timer;
+    function pause() {
+        clearInterval(timer);
+        timer = null;
+        play.textContent = 'Play';
+    }
+    function seek(index) {
+        const i = Math.max(0, Math.min(last, index));
+        const f = frames[i];
+        slider.value = i;
+        slider.setAttribute('aria-valuetext', i + ' of ' + last + ', ' + f.matches + ' matches among ' + f.visible + ' visible');
+        field('step', i + ' / ' + last);
+        field('visible', f.visible + ' / ' + n);
+        field('recovery', f.visible ? pct(f.matches / f.visible) : '—');
+        cursor.style.left = (100 * i / last) + '%';
+        cursor.children[0].style.top = (100 - 100 * f.visible / n) + '%';
+        cursor.children[1].style.top = (100 - 100 * f.matches / n) + '%';
+        q('[data-prev]').disabled = i === 0;
+        q('[data-next]').disabled = i === last;
+        q('.cx-counts').textContent = i === 0 ? 'All positions are masked.' :
+            f.matches + ' matches  ·  ' + f.revealed + ' revealed  ·  ' + f.remasked + ' remasked  ·  ' + f.revised + ' revised this step';
+        if (i === last) {
+            pause();
+            play.textContent = 'Replay';
+        }
+    }
+    function start() {
+        pause();
+        if (+slider.value === last) seek(0);
+        play.textContent = 'Pause';
+        timer = setInterval(() => {
+            if (!root.isConnected || document.hidden) return pause();
+            seek(+slider.value + 1);
+        }, +speed.value);
+    }
+    play.onclick = () => timer ? pause() : start();
+    speed.onchange = () => { if (timer) start(); };
+    slider.oninput = () => { pause(); seek(+slider.value); };
+    q('[data-prev]').onclick = () => { pause(); seek(+slider.value - 1); };
+    q('[data-next]').onclick = () => { pause(); seek(+slider.value + 1); };
+    plot.onclick = e => {
+        const box = plot.getBoundingClientRect();
+        pause();
+        seek(Math.round(last * (e.clientX - box.left) / box.width));
+    };
+    seek(last);
+    all('[data-tab]').forEach(b => b.onclick = () => {
+        if (timer) pause();
+        choose(all('[data-tab]'), b);
+        all('[data-panel]').forEach(s => s.hidden = s.dataset.panel !== b.dataset.tab);
+    });
+
+    function bars(container, labels, counts, total) {
+        container.replaceChildren();
+        counts.forEach((v,i) => {
+            const row = document.createElement('div');
+            row.innerHTML = '<span></span><div><i></i></div><small></small><b></b>';
+            row.children[0].textContent = labels[i];
+            row.querySelector('i').style.width = (100 * v / total) + '%';
+            row.querySelector('small').textContent = v + ' / ' + total;
+            row.querySelector('b').textContent = pct(v / total);
+            container.append(row);
+        });
+    }
+    field('mean', pct(samples.reduce((a,b) => a+b, 0) / samples.length / n));
+    field('range', pct(Math.min(...samples) / n) + '–' + pct(Math.max(...samples) / n));
+    field('consensus', pct(data.consensusMatches / n));
+    field('agreement', 'All six samples agreed at ' + data.unanimousPositions + ' of ' + n +
+          ' positions. At ' + data.unanimousNativeMatches + ' of those positions, the shared residue matched the native sequence.');
+    field('ties', 'Consensus uses the most frequent amino acid at each position. At ' +
+          data.tiedPositions + ' positions there was a tie, resolved by taking whichever tied amino acid appeared first in sample order.');
+    bars(q('[data-panel=samples] .cx-measures'), [...samples.map((_,i) => 'Sample ' + i), 'Consensus'],
+         [...samples, data.consensusMatches], n);
+    groups.forEach((g,i) => {
+        const b = document.createElement('button');
+        b.textContent = g.name;
+        q('.cx-regions').append(b);
+        b.onclick = () => {
+            choose(all('.cx-regions button'), b);
+            const m = data.samplesPerCondition;
+            q('.cx-region-title').textContent = 'Recovery across ' + g.positions + ' positions  ·  ' + m + ' samples per condition';
+            bars(q('[data-panel=context] .cx-measures'), ['Protein + RNA + Mg²⁺', 'Protein + RNA', 'Protein alone'], g.matches, g.positions * m);
+            q('.cx-context-note').textContent = 'Recovery counts native matches across all four samples in each condition.';
+        };
+        if (!i) b.click();
+    });
+})();
+</script>

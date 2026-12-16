@@ -1,0 +1,30 @@
+{
+  "1BNA": {
+    "chain": "A",
+    "matched": 12,
+    "scored": 12,
+    "seed": 111,
+    "steps": 50
+  },
+  "1JID": {
+    "chain": "A",
+    "matched": 71,
+    "scored": 114,
+    "seed": 111,
+    "steps": 50
+  },
+  "1UBQ": {
+    "chain": "A",
+    "matched": 76,
+    "scored": 76,
+    "seed": 111,
+    "steps": 50
+  },
+  "1ZIH": {
+    "chain": "A",
+    "matched": 8,
+    "scored": 12,
+    "seed": 111,
+    "steps": 50
+  }
+}
