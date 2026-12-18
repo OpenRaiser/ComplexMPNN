@@ -6,6 +6,7 @@
 
 Design protein, RNA and DNA sequences from a target structure.
 
+[![Paper on arXiv](https://img.shields.io/badge/arXiv-2612.27676-b31b1b)](https://arxiv.org/pdf/2612.27676)
 [![Project page](https://img.shields.io/badge/Project-page-2f5d8a)](https://openraiser.github.io/ComplexMPNN/)
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/drive/1FXL-m3nXMnRLing7v1jnbfyzzA60ak7Q?usp=sharing)
 [![Data](https://img.shields.io/badge/Data-FineBio--Inv-2f5d8a)](https://www.modelscope.cn/datasets/yijiezhang/FineBio-Inv)
